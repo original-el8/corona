@@ -35,6 +35,7 @@ THEME_CANVAS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], tuple[
     "jade": ((10, 18, 15), (66, 108, 92), (128, 172, 154), (92, 226, 168)),
     "nord": ((22, 27, 36), (82, 96, 120), (142, 156, 180), (136, 192, 208)),
     "catppuccin": ((18, 18, 28), (94, 98, 128), (156, 160, 188), (180, 190, 254)),
+    "cyberpunk": ((6, 6, 10), (74, 78, 96), (138, 144, 168), (252, 238, 10)),
 }
 
 
@@ -352,7 +353,7 @@ def render_hero(path: Path) -> None:
 
 
 def render_themes_grid(path: Path) -> None:
-    themes = ("amber", "midnight", "tokyo", "nord")
+    themes = ("amber", "cyberpunk", "synthwave", "midnight", "tokyo", "nord")
     cards = [
         render_window_card(
             t,
@@ -366,20 +367,18 @@ def render_themes_grid(path: Path) -> None:
     ch = max(c.height for c in cards)
     pad = 16 * SCALE
     gap = 16 * SCALE
-    total_w = pad * 2 + cw * 2 + gap
-    total_h = pad * 2 + ch * 2 + gap
+    cols_n = 2
+    rows_n = 3
+    total_w = pad * 2 + cw * cols_n + gap * (cols_n - 1)
+    total_h = pad * 2 + ch * rows_n + gap * (rows_n - 1)
 
     grid = Image.new("RGB", (total_w, total_h), (8, 9, 13))
-    positions = [
-        (pad, pad),
-        (pad + cw + gap, pad),
-        (pad, pad + ch + gap),
-        (pad + cw + gap, pad + ch + gap),
-    ]
-    for card, (px, py) in zip(cards, positions):
+    for idx, card in enumerate(cards):
+        r, c = divmod(idx, cols_n)
+        px = pad + c * (cw + gap)
+        py = pad + r * (ch + gap)
         grid.paste(card, (px, py))
 
-    # Downsample to crisp 1600px wide Retina PNG
     target_w = 1600
     target_h = int(round(total_h * (target_w / total_w)))
     out = grid.resize((target_w, target_h), Image.Resampling.LANCZOS)

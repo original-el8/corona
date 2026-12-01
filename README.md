@@ -22,7 +22,7 @@ It compiles to a single stripped binary with one Cargo dependency (`libc`), load
   - Displays a stacked active + prefix-cached KV bar, prefix-cache hit rate, reused token count, checkpoints, and optional DRAM/NVMe host-cache bandwidth.
   - Displays speculative decoding (MTP) mean tokens/step, overall acceptance rate, CUDA graph launch counts, and per-depth (`d1..dN`) acceptance meters.
 - **24-bit TrueColor pill-deck UI**:
-  - 8 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) with Powerline rounded (` … `) or pure-Unicode half-block (`▐ … ▌`) endcaps.
+  - 9 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `cyberpunk`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) with Powerline rounded (` … `) or pure-Unicode half-block (`▐ … ▌`) endcaps.
   - Smooth 10 FPS animated headers, chasing activity arrows, and specular gauge shimmer while keeping hardware and HTTP sampling at a configurable interval (default `0.5s`).
 
 ## Build & Install
@@ -77,13 +77,13 @@ bind g display-popup -E -w 92% -h 86% -T " ✦ CORONA — GPU & FLARE TELEMETRY 
 
 ## Themes
 
-All 8 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) synchronize with [agy-cockpit](https://github.com/original-el8/agy-cockpit) and `tmux` when present:
+All 9 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `cyberpunk`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) synchronize with [agy-cockpit](https://github.com/original-el8/agy-cockpit) and `tmux` when present:
 
 ![corona theme showcase](assets/themes.png)
 
 ## Configuration & Environment
 
-- `CORONA_THEME`: default theme name (`amber`, `midnight`, `obsidian`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`)
+- `CORONA_THEME`: default theme name (`amber`, `midnight`, `obsidian`, `cyberpunk`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`)
 - `CORONA_CAPS`: pill endcap style (`round` or `block`)
 - `~/.config/corona/prefs.json`: saved theme and cap preferences written by interactive `t` / `c` toggles
 

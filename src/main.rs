@@ -1,13 +1,15 @@
-//! `corona` — Terminal telemetry dashboard for NVIDIA GPUs and Flare inference servers.
+//! `corona` — Modular terminal telemetry dashboard for NVIDIA GPUs and Flare inference servers.
 
 mod flare;
+mod metrics;
 mod nvml;
-mod render;
+mod panels;
 mod sys;
 mod term;
 mod theme;
+mod ui;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::env;
 use std::io::{self, Write};
 use std::process;
@@ -15,8 +17,9 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::flare::{FlareSnapshot, FlareTracker, ModelInfo, MtpDepthStat};
+use crate::metrics::{MetricsConfig, print_metrics_catalog};
 use crate::nvml::{GpuProcess, GpuSample, NvmlReader};
-use crate::render::{RenderState, render_frame};
+use crate::panels::{RenderState, render_frame};
 use crate::sys::{HostReader, HostSample, hostname_short};
 use crate::theme::{
     CapStyle, THEMES, Theme, find_theme, next_theme_name, persist_theme, resolve_caps,
@@ -32,7 +35,11 @@ struct CliArgs {
     demo_frame: bool,
     cols: Option<usize>,
     rows: Option<usize>,
+    hide: Vec<String>,
+    show: Vec<String>,
+    metrics: Vec<String>,
     list_themes: bool,
+    list_metrics: bool,
     help: bool,
 }
 
@@ -46,7 +53,11 @@ fn parse_args() -> CliArgs {
         demo_frame: false,
         cols: None,
         rows: None,
+        hide: Vec::new(),
+        show: Vec::new(),
+        metrics: Vec::new(),
         list_themes: false,
+        list_metrics: false,
         help: false,
     };
     let args: Vec<String> = env::args().skip(1).collect();
@@ -57,47 +68,48 @@ fn parse_args() -> CliArgs {
             "--once" => out.once = true,
             "--demo-frame" => out.demo_frame = true,
             "--themes" | "--list-themes" => out.list_themes = true,
-            "--cols" => {
-                if i + 1 < args.len() {
-                    if let Ok(v) = args[i + 1].parse::<usize>() {
-                        out.cols = Some(v.clamp(60, 260));
-                    }
-                    i += 1;
+            "--list-metrics" => out.list_metrics = true,
+            "--cols" if i + 1 < args.len() => {
+                if let Ok(v) = args[i + 1].parse::<usize>() {
+                    out.cols = Some(v.clamp(60, 260));
                 }
+                i += 1;
             }
-            "--rows" => {
-                if i + 1 < args.len() {
-                    if let Ok(v) = args[i + 1].parse::<usize>() {
-                        out.rows = Some(v.clamp(16, 120));
-                    }
-                    i += 1;
+            "--rows" if i + 1 < args.len() => {
+                if let Ok(v) = args[i + 1].parse::<usize>() {
+                    out.rows = Some(v.clamp(16, 120));
                 }
+                i += 1;
             }
-            "--url" | "-u" => {
-                if i + 1 < args.len() {
-                    out.url = Some(args[i + 1].clone());
-                    i += 1;
-                }
+            "--url" | "-u" if i + 1 < args.len() => {
+                out.url = Some(args[i + 1].clone());
+                i += 1;
             }
-            "--theme" | "-t" => {
-                if i + 1 < args.len() {
-                    out.theme = Some(args[i + 1].clone());
-                    i += 1;
-                }
+            "--theme" | "-t" if i + 1 < args.len() => {
+                out.theme = Some(args[i + 1].clone());
+                i += 1;
             }
-            "--caps" => {
-                if i + 1 < args.len() {
-                    out.caps = Some(args[i + 1].clone());
-                    i += 1;
-                }
+            "--caps" if i + 1 < args.len() => {
+                out.caps = Some(args[i + 1].clone());
+                i += 1;
             }
-            "--interval" | "-i" => {
-                if i + 1 < args.len() {
-                    if let Ok(v) = args[i + 1].parse::<f64>() {
-                        out.interval_s = v.clamp(0.2, 5.0);
-                    }
-                    i += 1;
+            "--interval" | "-i" if i + 1 < args.len() => {
+                if let Ok(v) = args[i + 1].parse::<f64>() {
+                    out.interval_s = v.clamp(0.2, 5.0);
                 }
+                i += 1;
+            }
+            "--hide" if i + 1 < args.len() => {
+                out.hide.push(args[i + 1].clone());
+                i += 1;
+            }
+            "--show" if i + 1 < args.len() => {
+                out.show.push(args[i + 1].clone());
+                i += 1;
+            }
+            "--metric" | "-m" if i + 1 < args.len() => {
+                out.metrics.push(args[i + 1].clone());
+                i += 1;
             }
             _ => {}
         }
@@ -109,7 +121,7 @@ fn parse_args() -> CliArgs {
 fn print_help() {
     println!(
         "\
-corona {} — NVIDIA GPU & Flare inference telemetry dashboard
+corona {} — Modular NVIDIA GPU & Flare inference telemetry dashboard
 
 USAGE:
   corona [OPTIONS]
@@ -119,6 +131,10 @@ OPTIONS:
   -t, --theme <NAME>       Color theme ({})
       --caps <round|block> Pill endcap style (default: round)
   -i, --interval <SECS>    Telemetry sampling interval in seconds (default: 0.5)
+      --hide <CSV>         Hide panels or metrics (e.g. gpu.bw,flare.host_cache,flare)
+      --show <CSV>         Show only specific GPU metrics or Flare sections in order
+  -m, --metric <SPEC>      Add custom Flare Prometheus scalar: LABEL=prom_name[:unit]
+      --list-metrics       List all built-in metric and panel IDs
       --once               Render a single frame to stdout and exit
       --themes             List available themes and exit
   -h, --help               Show this help message
@@ -126,7 +142,7 @@ OPTIONS:
 INTERACTIVE KEYS:
   q / Esc                  Quit
   Space / p                Pause or resume sampling
-  t                        Cycle theme (persists & syncs with agy/tmux when present)
+  t                        Cycle theme (persists & syncs with agy-cockpit/tmux)
   c                        Toggle pill endcaps (round / block)
   Tab                      Cycle between discovered Flare instances
   + / -                    Decrease or increase sampling interval
@@ -163,6 +179,7 @@ struct App {
     theme: &'static Theme,
     explicit_theme: bool,
     caps: CapStyle,
+    metrics: MetricsConfig,
     interval_s: f64,
     paused: bool,
     host_sample: HostSample,
@@ -175,6 +192,7 @@ impl App {
     fn new(args: &CliArgs) -> Self {
         let theme = resolve_theme(args.theme.as_deref());
         let caps = resolve_caps(args.caps.as_deref());
+        let metrics = MetricsConfig::from_args(&args.hide, &args.show, &args.metrics);
         Self {
             nvml: NvmlReader::new(),
             host_reader: HostReader::new(),
@@ -183,6 +201,7 @@ impl App {
             theme,
             explicit_theme: args.theme.is_some(),
             caps,
+            metrics,
             interval_s: args.interval_s,
             paused: false,
             host_sample: HostSample::default(),
@@ -197,24 +216,29 @@ impl App {
             self.theme = resolve_theme(None);
         }
         self.host_sample = self.host_reader.sample();
-        self.gpus = self.nvml.sample();
-        for g in &self.gpus {
-            let hist = self
-                .gpu_util_hist
-                .entry(g.index)
-                .or_insert_with(|| VecDeque::with_capacity(80));
-            if hist.len() >= 80 {
-                hist.pop_front();
+        if self.metrics.show_gpus {
+            self.gpus = self.nvml.sample();
+            for g in &self.gpus {
+                let hist = self
+                    .gpu_util_hist
+                    .entry(g.index)
+                    .or_insert_with(|| VecDeque::with_capacity(80));
+                if hist.len() >= 80 {
+                    hist.pop_front();
+                }
+                hist.push_back(g.util_gpu.unwrap_or(0.0));
             }
-            hist.push_back(g.util_gpu.unwrap_or(0.0));
         }
-        self.flare_snap = self.flare.poll();
+        if self.metrics.show_flare {
+            self.flare_snap = self.flare.poll();
+        }
     }
 
     fn render(&self, cols: usize, rows: usize) -> String {
         let st = RenderState {
             theme: self.theme,
             caps: self.caps,
+            metrics: &self.metrics,
             host: &self.host_name,
             host_sample: &self.host_sample,
             gpus: &self.gpus,
@@ -246,7 +270,13 @@ impl App {
     }
 }
 
-fn render_demo_frame(theme: &'static Theme, caps: CapStyle, cols: usize, rows: usize) -> String {
+fn render_demo_frame(
+    theme: &'static Theme,
+    caps: CapStyle,
+    metrics: &MetricsConfig,
+    cols: usize,
+    rows: usize,
+) -> String {
     let host_sample = HostSample {
         cpu_pct: 18.4,
         mem_used_bytes: 96 * 1024 * 1024 * 1024,
@@ -331,6 +361,9 @@ fn render_demo_frame(theme: &'static Theme, caps: CapStyle, cols: usize, rows: u
                 .collect::<Vec<f32>>(),
         ),
     );
+    let mut raw_metrics = BTreeMap::new();
+    raw_metrics.insert("flare_active_requests".into(), 3.0);
+    raw_metrics.insert("flare_free_request_slots".into(), 5.0);
     let flare_snap = FlareSnapshot {
         url: "http://127.0.0.1:8080".into(),
         endpoint_count: 1,
@@ -378,6 +411,7 @@ fn render_demo_frame(theme: &'static Theme, caps: CapStyle, cols: usize, rows: u
             ("decode_b3".into(), 21_900.0),
             ("prefill".into(), 3_900.0),
         ],
+        raw_metrics,
     };
     let decode_hist = VecDeque::from(
         (0..80)
@@ -392,6 +426,7 @@ fn render_demo_frame(theme: &'static Theme, caps: CapStyle, cols: usize, rows: u
     let st = RenderState {
         theme,
         caps,
+        metrics,
         host: "workstation",
         host_sample: &host_sample,
         gpus: &gpus,
@@ -417,14 +452,19 @@ fn main() {
         print_themes();
         return;
     }
+    if args.list_metrics {
+        print_metrics_catalog();
+        return;
+    }
 
     if args.demo_frame {
         let theme = resolve_theme(args.theme.as_deref());
         let caps = resolve_caps(args.caps.as_deref());
+        let metrics = MetricsConfig::from_args(&args.hide, &args.show, &args.metrics);
         let (dcols, drows) = term::terminal_size();
         let cols = args.cols.unwrap_or(dcols);
         let rows = args.rows.unwrap_or(drows);
-        println!("{}", render_demo_frame(theme, caps, cols, rows));
+        println!("{}", render_demo_frame(theme, caps, &metrics, cols, rows));
         return;
     }
 
@@ -454,7 +494,6 @@ fn main() {
     };
 
     let mut next_sample = Instant::now();
-    // 10 FPS visual animation cadence while hardware/HTTP sampling stays on `interval_s`.
     let anim_tick = Duration::from_millis(100);
     let mut sampled_once = false;
 
@@ -497,12 +536,11 @@ fn main() {
                     next_sample = Instant::now();
                 }
                 b'+' | b'=' => {
-                    app.interval_s = (app.interval_s / 2.0).max(0.25);
+                    app.interval_s = (app.interval_s - 0.25).max(0.25);
                     next_sample = Instant::now();
                 }
                 b'-' | b'_' => {
-                    app.interval_s = (app.interval_s * 2.0).min(2.0);
-                    next_sample = Instant::now();
+                    app.interval_s = (app.interval_s + 0.25).min(2.0);
                 }
                 _ => {}
             }

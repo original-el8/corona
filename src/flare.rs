@@ -1,6 +1,6 @@
 //! Local Flare inference server auto-discovery, HTTP/1.1 client, and Prometheus metrics tracker.
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
@@ -64,6 +64,7 @@ pub struct FlareSnapshot {
     pub mean_toks_per_step: Option<f64>,
     pub draft_rounds: u64,
     pub graphs: Vec<(String, f64)>,
+    pub raw_metrics: BTreeMap<String, f64>,
 }
 
 type LabeledSeries = HashMap<String, Vec<(HashMap<String, String>, f64)>>;
@@ -758,6 +759,7 @@ impl FlareTracker {
             mean_toks_per_step: (draft_rounds > 0.0).then_some(1.0 + acc_drafts / draft_rounds),
             draft_rounds: draft_rounds as u64,
             graphs,
+            raw_metrics: sc.iter().map(|(k, &v)| (k.clone(), v)).collect(),
         };
 
         self.prev_ts = Some(now);

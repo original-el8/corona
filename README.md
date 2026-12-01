@@ -62,8 +62,16 @@ corona --theme amber --caps round --interval 0.5
 # Render a single frame to stdout and exit
 corona --once
 
-# List available themes
+# List available themes or built-in metric IDs
 corona --themes
+corona --list-metrics
+
+# Hide or reorder specific GPU metrics / Flare sections
+corona --hide gpu.bw,flare.host_cache
+corona --show gpu.sm,gpu.vram,gpu.pwr,flare.kpi,flare.kv
+
+# Display arbitrary Flare Prometheus scalars without recompiling
+corona --metric "SLOTS=flare_free_request_slots" --metric "QUEUE=flare_pending_requests:req"
 ```
 
 ### Interactive Keys

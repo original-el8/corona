@@ -1,6 +1,6 @@
 [package]
 name = "corona"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Terminal telemetry dashboard for NVIDIA GPUs and Flare inference servers"
 license = "Apache-2.0"

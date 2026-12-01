@@ -547,13 +547,23 @@ pub fn persist_theme(theme_name: &str, caps: CapStyle) {
             let _ = fs::write(dir.join("prefs.json"), body);
         }
 
-        let agy_sl = home.join(".gemini/antigravity-cli/statusline.py");
-        if agy_sl.is_file() {
-            let _ = Command::new(&agy_sl)
-                .args(["--set-theme", theme_name, "--quiet"])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+        for candidate in [
+            home.join(".local/bin/agy-cockpit"),
+            home.join(".gemini/antigravity-cli/statusline.py"),
+        ] {
+            if candidate.is_file() {
+                let _ = Command::new(&candidate)
+                    .args(["--set-theme", theme_name, "--quiet"])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+                let _ = Command::new(&candidate)
+                    .args(["--set-caps", caps.name(), "--quiet"])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+                break;
+            }
         }
     }
 }

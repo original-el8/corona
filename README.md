@@ -2,6 +2,8 @@
 
 `corona` is a standalone Rust terminal telemetry dashboard for NVIDIA GPUs and Flare inference servers.
 
+![corona dashboard preview](assets/hero.png)
+
 It compiles to a single stripped binary with one Cargo dependency (`libc`), loads `libnvidia-ml.so.1` dynamically at runtime via `dlopen`, and automatically discovers locally running Flare instances to display live GPU silicon metrics alongside inference throughput, KV cache occupancy, and speculative decoding acceptance.
 
 ## Features
@@ -73,12 +75,24 @@ Add a floating popup binding to `~/.tmux.conf`:
 bind g display-popup -E -w 92% -h 86% -T " ✦ CORONA — GPU & FLARE TELEMETRY " "corona"
 ```
 
+## Themes
+
+All 8 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) synchronize with [agy-cockpit](https://github.com/original-el8/agy-cockpit) and `tmux` when present:
+
+![corona theme showcase](assets/themes.png)
+
 ## Configuration & Environment
 
 - `CORONA_THEME`: default theme name (`amber`, `midnight`, `obsidian`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`)
 - `CORONA_CAPS`: pill endcap style (`round` or `block`)
 - `~/.config/corona/prefs.json`: saved theme and cap preferences written by interactive `t` / `c` toggles
 
+To regenerate the PNG screenshots in `assets/` (requires Pillow):
+
+```bash
+cargo build --release && python3 scripts/render_previews.py
+```
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).

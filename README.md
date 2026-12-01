@@ -25,13 +25,24 @@ It compiles to a single stripped binary with one Cargo dependency (`libc`), load
   - 9 monochrome-surface themes (`amber`, `midnight`, `obsidian`, `cyberpunk`, `tokyo`, `synthwave`, `jade`, `nord`, `catppuccin`) with Powerline rounded (` … `) or pure-Unicode half-block (`▐ … ▌`) endcaps.
   - Smooth 10 FPS animated headers, chasing activity arrows, and specular gauge shimmer while keeping hardware and HTTP sampling at a configurable interval (default `0.5s`).
 
-## Build & Install
+## Install
+
+### Quick Install (Prebuilt Binary)
+
+Downloads the prebuilt Linux release binary (`linux-x86_64` or `linux-aarch64`) with SHA-256 verification to `~/.local/bin/corona`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/original-el8/corona/main/install.sh | sh
+```
+
+### Build from Source
 
 Requires a Rust toolchain (`rustc` + `cargo`) on Linux (`aarch64` or `x86_64`):
 
 ```bash
-cargo build --release
-install -m 755 target/release/corona ~/.local/bin/corona
+git clone https://github.com/original-el8/corona.git
+cd corona
+./install.sh --from-source
 ```
 
 Because `libnvidia-ml.so.1` is loaded dynamically at runtime, the resulting binary can be copied directly between compatible Linux hosts (both GPU nodes and CPU-only hosts).

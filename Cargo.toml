@@ -1,0 +1,19 @@
+[package]
+name = "corona"
+version = "0.1.0"
+edition = "2024"
+description = "Terminal telemetry dashboard for NVIDIA GPUs and Flare inference servers"
+license = "MIT"
+repository = "https://github.com/original-el8/corona"
+keywords = ["gpu", "nvml", "tui", "telemetry", "inference"]
+categories = ["command-line-utilities", "hardware-support"]
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
